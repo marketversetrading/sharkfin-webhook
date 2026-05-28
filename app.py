@@ -25,17 +25,54 @@ def send_telegram(message: str) -> None:
     response.raise_for_status()
 
 
+def format_alert(payload: dict, raw_body: str) -> str:
+    """Return a human-readable Telegram message from any alert payload."""
+    if not payload:
+        return raw_body or "(empty alert)"
+
+    # Explicit 'message' field — use as-is
+    if "message" in payload:
+        return payload["message"]
+
+    # TradingView structured payload: symbol / setup / price / time
+    symbol = payload.get("symbol", "")
+    setup  = payload.get("setup", "")
+    price  = payload.get("price", "")
+    time   = payload.get("time", "")
+
+    if symbol or setup:
+        direction = ""
+        if "LONG" in setup.upper():
+            direction = "📈"
+        elif "SHORT" in setup.upper():
+            direction = "📉"
+        else:
+            direction = "🦈"
+
+        lines = [f"{direction} {setup} — {symbol}".strip(" —")]
+        if price:
+            lines.append(f"💰 Price: {price}")
+        if time:
+            lines.append(f"🕐 {time}")
+        return "\n".join(lines)
+
+    # Fallback: pretty-print whatever keys arrived
+    lines = ["🦈 TradingView Alert"]
+    for k, v in payload.items():
+        lines.append(f"{k}: {v}")
+    return "\n".join(lines)
+
+
 @app.route("/webhook", methods=["POST"])
 def webhook():
     try:
         body = request.get_data(as_text=True)
         try:
             payload = request.get_json(silent=True)
-            message = payload.get("message") if payload else None
         except Exception:
-            message = None
+            payload = None
 
-        alert_text = message or body or "(empty alert)"
+        alert_text = format_alert(payload, body)
 
         logger.info("Incoming TradingView alert: %s", alert_text)
 
