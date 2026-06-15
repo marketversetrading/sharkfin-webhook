@@ -63,6 +63,15 @@ def format_alert(payload: dict, raw_body: str) -> str:
     return "\n".join(lines)
 
 
+@app.route("/", methods=["GET"])
+@app.route("/health", methods=["GET"])
+def health():
+    """Lightweight keep-alive endpoint. An external pinger hits this every
+    ~10 min so Render's free tier never spins the service down, which is what
+    caused TradingView alerts to time out on the first hit after idle."""
+    return jsonify({"status": "alive"}), 200
+
+
 @app.route("/webhook", methods=["POST"])
 def webhook():
     try:
